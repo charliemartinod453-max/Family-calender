@@ -1,0 +1,227 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family Calendar</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1f1b4d">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0fb;--card:#fff;--ink:#1f1b4d;--mute:#6b6890;--sun:#ffc93c;--line:#dfe1f2}
+@media(prefers-color-scheme:dark){:root{--bg:#12102b;--card:#1d1a40;--ink:#f1efff;--mute:#a7a3cf;--line:#322e60;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px 'Bricolage Grotesque',system-ui,sans-serif;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+header{background:#1f1b4d;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px;border-radius:0 0 28px 28px}
+h1{margin:0;font-size:2.1rem;font-weight:800;flex:1}.row{display:flex;gap:8px;align-items:center}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px 12px}
+button{cursor:pointer;font-weight:600}header button{background:#ffffff1c;border:0;color:#fff}
+main{max-width:620px;margin:auto;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.day{min-height:54px;padding:6px 0;border:0;border-radius:16px}
+.day.other{opacity:.35}.day.today span{background:var(--sun);color:#1f1b4d;border-radius:50%;padding:1px 6px}
+.day.sel{outline:3px solid #7565f5}.dots{display:flex;justify-content:center;gap:3px;height:6px;margin-top:5px}.dots i{width:6px;height:6px;border-radius:50%}
+.ev{display:block;width:100%;text-align:left;margin:8px 0;border:0;border-left:7px solid;padding:12px}
+small{color:var(--mute);display:block;font-weight:400}h2{font-size:1.1rem;margin:18px 0 6px}
+#add{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));background:var(--sun);color:#1f1b4d;border:0;border-radius:22px;padding:18px 24px;font-weight:800;box-shadow:0 8px 24px #0005}
+dialog{border:0;border-radius:24px;background:var(--bg);color:var(--ink);width:min(94vw,440px);padding:18px}dialog::backdrop{background:#0009}
+form{display:grid;gap:10px}label{font-size:.85rem;color:var(--mute);display:grid;gap:4px}
+#gate{max-width:390px;margin:6vh auto;padding:26px;background:var(--card);border-radius:28px;width:92%;box-shadow:0 20px 50px #1f1b4d33}
+#gate h1{text-align:center}.pri{background:#7565f5;color:#fff;border:0}.logo{width:84px;border-radius:22px;margin:auto}
+.av{position:relative;display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#7565f5;color:#fff;font-weight:800;flex:none}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}.av.on::after{content:'';position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#2ecc55;border:2px solid #fff}
+#faces{display:flex;gap:8px;overflow-x:auto;margin-top:12px}#set h2{margin:8px 0 0}
+:root[data-theme=light]{--bg:#eef0fb;--card:#fff;--ink:#1f1b4d;--mute:#6b6890;--line:#dfe1f2;color-scheme:light}
+:root[data-theme=dark]{--bg:#12102b;--card:#1d1a40;--ink:#f1efff;--mute:#a7a3cf;--line:#322e60;color-scheme:dark}
+</style></head><body>
+<form id="gate" hidden><img class="logo" src="icon.png" alt=""><h1>Family Calendar</h1>
+<label>Your name<input id="myname" maxlength="30" required></label><label>Calendar code<input id="code" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+<button class="pri">Join calendar</button><button type="button" id="new">+ Create a new calendar</button><p id="err" role="alert"></p></form>
+<div id="app" hidden><header><div class="row"><h1 id="title"></h1><button id="gear" aria-label="Settings">⚙</button><button id="prev" aria-label="Previous month">‹</button><button id="next" aria-label="Next month">›</button></div>
+<div class="row" style="margin-top:10px;flex-wrap:wrap"><button id="today">Today</button><label style="color:#fff"><button type="button" id="imp">Import</button></label><button id="exp">Export</button><input id="file" type="file" accept=".ics,text/calendar" hidden></div><div id="faces"></div></header>
+<main><p id="status" role="status"></p><input id="q" placeholder="Search events" style="width:100%;margin-bottom:10px"><div class="grid" id="grid"></div><div id="list"></div></main>
+<button id="add">+ Add event</button></div>
+<dialog id="make"><form id="mk"><h2>New calendar</h2><input name="title" placeholder="Calendar name" required>
+<label>Type<select name="type"><option value="public">Public: anyone with the code can join</option><option value="private">Private: only on this phone</option></select></label>
+<label>Code for a public calendar (6+ letters or numbers)<input name="code" autocapitalize="off" spellcheck="false"></label><button class="pri">Create</button><button type="button" data-x>Cancel</button></form></dialog>
+<dialog id="set"><form id="sf"><h2>Your profile</h2><div class="row"><span id="mine"></span><input id="pname" maxlength="30" style="flex:1;min-width:0"></div>
+<label>Profile picture<input id="pic" type="file" accept="image/*"></label>
+<h2>Calendars</h2><label>Switch calendar<select id="cals"></select></label><button type="button" id="another">+ Create or join another</button>
+<h2>Family</h2><div id="members"></div>
+<div id="share"><label>Calendar code<input id="newcode" autocapitalize="off" spellcheck="false"></label><div class="row"><button type="button" id="copy">Copy code</button><button type="button" id="change">Change code</button></div></div>
+<h2>Preferences</h2><label>Appearance<select id="theme"><option value="">Match phone</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label>Week starts on<select id="week"><option value="1">Monday</option><option value="0">Sunday</option></select></label>
+<label>Default alert<select id="defalert"><option value="">None</option><option value="0">At start</option><option value="10">10 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
+<button type="button" id="bell">Turn on alerts</button><button type="button" id="out">Log out</button><button type="button" data-x class="pri">Done</button></form></dialog>
+<dialog id="dlg"><form id="form">
+<input name="title" placeholder="Event name" required><input name="who" placeholder="Who is it for?">
+<label>Colour<select name="color"><option value="#7565f5">Violet</option><option value="#e8487f">Pink</option><option value="#0fa3a3">Teal</option><option value="#f08a24">Orange</option><option value="#3b9b4a">Green</option><option value="#2f7de1">Blue</option></select></label>
+<label>Starts<input name="date" type="date" required></label><label>Ends<input name="end" type="date"></label>
+<label>Start time (blank = all day)<input name="time" type="time"></label><label>End time<input name="until" type="time"></label>
+<label>Repeat<select name="repeat"><option value="">Never</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option></select></label>
+<label>Alert<select name="alert"><option value="">None</option><option value="0">At start</option><option value="10">10 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
+<input name="place" placeholder="Location"><textarea name="notes" placeholder="Notes"></textarea>
+<button style="background:#7565f5;color:#fff">Save event</button>
+<button type="button" id="phone">Add to my phone’s calendar</button>
+<button type="button" id="one">Delete this day only</button><button type="button" id="del">Delete event</button><button type="button" id="close">Cancel</button></form></dialog>
+<script type="module">
+import {firebaseConfig as cfg} from './config.js';
+const $=s=>document.querySelector(s),F=$('#form'),pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,dt=(s,t)=>new Date(s+'T'+(t||'00:00'));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const gap=(a,b)=>Math.round((dt(b)-dt(a))/864e5);
+let events={},view=new Date(),sel=iso(view),editing,day,save,remove;
+
+const read=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}};
+const write=(k,v)=>localStorage[k]=JSON.stringify(v);
+let me=read('me',{id:crypto.randomUUID(),name:'',photo:''}),cals=read('cals',[]),prefs=read('prefs',{theme:'',week:'1',defalert:'10'}),cur,members={},unsub=[],fb;
+write('me',me);
+async function cloud(){
+ if(!cfg.projectId)throw Error('Shared calendars need Firebase set up first. A private calendar works now.');
+ return fb||=(async()=>{const v='https://www.gstatic.com/firebasejs/10.12.0/';
+  const {initializeApp}=await import(v+'firebase-app.js'),f=await import(v+'firebase-firestore.js');
+  return{f,db:f.initializeFirestore(initializeApp(cfg),{localCache:f.persistentLocalCache()})}})()}
+function beat(on=!document.hidden){if(cur?.type!=='public'||!fb)return;const c=cur.code;
+ fb.then(({f,db})=>cur?.code===c&&f.setDoc(f.doc(db,'calendars',c,'members',me.id),{name:me.name,photo:me.photo,seen:on?Date.now():0}))}
+const stop=()=>{unsub.forEach(u=>u());unsub=[]};
+const gate=msg=>{stop();cur=null;delete localStorage.cur;$('#app').hidden=true;$('#gate').hidden=false;$('#err').textContent=msg||'';$('#myname').value=me.name};
+async function start(c){
+ stop();events={};members={};cur=c;
+ if(c.type==='private'){
+  events=read('ev:'+c.code,{});const keep=()=>{write('ev:'+c.code,events);render()};
+  save=async e=>{events[e.id]=e;keep()};remove=async id=>{delete events[id];keep()};
+ }else{
+  const {f,db}=await cloud(),top=f.doc(db,'calendars',c.code),col=f.collection(top,'events');
+  const bad=()=>$('#status').textContent='Sync stopped. Check your connection and reopen.';
+  unsub=[f.onSnapshot(col,s=>{events={};s.forEach(d=>events[d.id]=d.data());render()},bad),
+   f.onSnapshot(f.collection(top,'members'),s=>{members={};s.forEach(d=>members[d.id]=d.data());faces()},bad),
+   f.onSnapshot(top,d=>{if(!d.exists()&&!d.metadata.fromCache){cals=cals.filter(x=>x.code!==c.code);write('cals',cals);gate('That code was changed. Ask your family for the new one.')}},bad)];
+  const fail=()=>alert('That change did not save to the family calendar.');
+  save=async e=>{f.setDoc(f.doc(col,e.id),e).catch(fail)};remove=async id=>{f.deleteDoc(f.doc(col,id)).catch(fail)};
+ }
+ cals=[...cals.filter(x=>x.code!==c.code),c];write('cals',cals);write('cur',c);
+ $('#status').textContent=c.name+(c.type==='private'?' (private)':'');$('#gate').hidden=true;$('#app').hidden=false;render();faces();beat();tick();
+}
+const av=(m,on)=>`<span class="av ${on?'on':''}" title="${esc(m.name)}">${m.photo?.startsWith('data:image/')?`<img src="${esc(m.photo)}" alt="${esc(m.name)}">`:esc((m.name||'?')[0].toUpperCase())}</span>`;
+function faces(){const all={...members,[me.id]:{...me,seen:Date.now()}},list=Object.values(all),on=m=>cur?.type==='public'&&Date.now()-m.seen<70000;
+ $('#faces').innerHTML=list.map(m=>av(m,on(m))).join('');
+ $('#members').innerHTML=list.map(m=>`<div class="row">${av(m,on(m))}<span>${esc(m.name)}<small>${on(m)?'Online':'Offline'}</small></span></div>`).join('');
+ $('#mine').innerHTML=av(me,cur?.type==='public')}
+function starts(e,d){ // does an occurrence begin on day d?
+ const n=gap(e.date,d),i=e.interval||1,a=dt(e.date),b=dt(d);
+ if(n<0||(e.stop&&d>e.stop)||e.skip?.includes(d))return false;
+ if(!e.repeat)return n===0;
+ if(e.repeat==='DAILY')return n%i===0;
+ if(e.repeat==='WEEKLY'){const w=Math.floor((n+(a.getDay()+6)%7)/7);return w%i===0&&(e.days?.length?e.days.includes(b.getDay()):a.getDay()===b.getDay())}
+ const m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();
+ return a.getDate()===b.getDate()&&m%((e.repeat==='YEARLY'?12:1)*i)===0;
+}
+function on(d){const out=[];for(const e of Object.values(events)){const len=e.end?Math.max(0,gap(e.date,e.end)):0;
+ for(let k=0;k<=len;k++){const x=dt(d);x.setDate(x.getDate()-k);if(starts(e,iso(x))){out.push({...e,occ:iso(x)});break}}}
+ return out.sort((a,b)=>(a.time||'').localeCompare(b.time||''))}
+const card=(e,d)=>`<button class="ev" style="border-color:${esc(e.color)}" data-id="${esc(e.id)}" data-day="${e.occ||d}">${esc(e.title)}<small>${esc([e.time?e.time+(e.until?' to '+e.until:''):'All day',e.who,e.place].filter(Boolean).join(', '))}</small></button>`;
+function render(){
+ $('#title').textContent=view.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ const first=new Date(view.getFullYear(),view.getMonth(),1);first.setDate(1-(first.getDay()+7-prefs.week)%7);
+ let h=(+prefs.week?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']).map(x=>`<small>${x}</small>`).join('');
+ for(let i=0;i<42;i++){const x=new Date(first);x.setDate(x.getDate()+i);const d=iso(x);
+  h+=`<button class="day ${x.getMonth()!==view.getMonth()?'other':''} ${d===iso(new Date())?'today':''} ${d===sel?'sel':''}" data-d="${d}"><span>${x.getDate()}</span><div class="dots">${on(d).slice(0,4).map(e=>`<i style="background:${esc(e.color)}"></i>`).join('')}</div></button>`}
+ $('#grid').innerHTML=h;
+ const q=$('#q').value.toLowerCase(),name=d=>dt(d).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ $('#list').innerHTML=q?Object.values(events).filter(e=>[e.title,e.who,e.place,e.notes].join(' ').toLowerCase().includes(q)).map(e=>`<h2>${name(e.date)}</h2>`+card(e,e.date)).join('')||'<p>No matching events.</p>':`<h2>${name(sel)}</h2>`+(on(sel).map(e=>card(e,sel)).join('')||'<p>Nothing on. Tap “Add event” to plan something.</p>');
+}
+function open(e,d){editing=e;day=d;F.reset();const v=e||{date:sel,color:'#7565f5',alert:prefs.defalert};
+ for(const k of ['title','who','color','date','end','time','until','repeat','alert','place','notes'])F.elements[k].value=v[k]??'';
+ $('#del').hidden=$('#phone').hidden=!e;$('#one').hidden=!e?.repeat;$('#del').textContent=e?.repeat?'Delete all repeats':'Delete event';$('#dlg').showModal()}
+F.onsubmit=async v=>{v.preventDefault();const d=Object.fromEntries(new FormData(F));
+ if(d.end&&d.end<d.date)return alert('The end date is before the start date.');
+ const e={...editing,...d,id:editing?.id||crypto.randomUUID()};if(editing&&(d.repeat!==editing.repeat||d.date!==editing.date)){delete e.days;delete e.stop;delete e.skip;delete e.interval}
+ await save(e);sel=d.date;view=dt(sel);$('#dlg').close();render()};
+$('#del').onclick=async()=>{if(confirm('Delete this event for everyone?')){await remove(editing.id);$('#dlg').close()}};
+$('#one').onclick=async()=>{await save({...editing,skip:[...(editing.skip||[]),day]});$('#dlg').close()};
+$('#close').onclick=()=>$('#dlg').close();$('#add').onclick=()=>open();
+$('#grid').onclick=v=>{const b=v.target.closest('[data-d]');if(b){sel=b.dataset.d;view=dt(sel);render()}};
+$('#list').onclick=v=>{const b=v.target.closest('[data-id]');if(b)open(events[b.dataset.id],b.dataset.day)};
+const move=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);sel=iso(view);render()};
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);$('#today').onclick=()=>{view=new Date();sel=iso(view);render()};$('#q').oninput=render;
+let x0;$('#grid').ontouchstart=v=>x0=v.touches[0].clientX;$('#grid').ontouchend=v=>{const n=v.changedTouches[0].clientX-x0;if(Math.abs(n)>70)move(n<0?1:-1)};
+
+// .ics import and export
+const stamp=(d,t)=>d.replace(/-/g,'')+(t?'T'+t.replace(':','')+'00':'');
+const txt=s=>String(s||'').replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');
+function download(list){const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Family//EN'];
+ for(const e of list){const end=dt(e.end||e.date);if(!e.time)end.setDate(end.getDate()+1);
+  out.push('BEGIN:VEVENT','UID:'+e.id,'DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'SUMMARY:'+txt(e.title),'LOCATION:'+txt(e.place),'DESCRIPTION:'+txt(e.notes),
+  e.time?'DTSTART:'+stamp(e.date,e.time):'DTSTART;VALUE=DATE:'+stamp(e.date),
+  e.time?'DTEND:'+stamp(e.end||e.date,e.until||e.time):'DTEND;VALUE=DATE:'+stamp(iso(end)));
+  if(e.repeat){let r='RRULE:FREQ='+e.repeat+';INTERVAL='+(e.interval||1);if(e.days?.length)r+=';BYDAY='+e.days.map(n=>'SU,MO,TU,WE,TH,FR,SA'.split(',')[n]);if(e.stop)r+=';UNTIL='+stamp(e.stop)+(e.time?'T235959':'');out.push(r)}
+  for(const s of e.skip||[])out.push(e.time?'EXDATE:'+stamp(s,e.time):'EXDATE;VALUE=DATE:'+stamp(s));
+  if(e.alert!==''&&e.alert!=null)out.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+txt(e.title),'TRIGGER:-PT'+(+e.alert)+'M','END:VALARM');
+  out.push('END:VEVENT')}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.concat('END:VCALENDAR').join('\r\n')],{type:'text/calendar'}));a.download='family.ics';a.click()}
+$('#exp').onclick=()=>download(Object.values(events));$('#phone').onclick=()=>download([editing]);
+function when(s){const m=s.match(/(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d\d(Z)?)?/);if(!m)return{};const[,y,mo,d,h,mi,z]=m;
+ if(z){const x=new Date(Date.UTC(y,mo-1,d,h,mi));return{d:iso(x),t:pad(x.getHours())+':'+pad(x.getMinutes())}}
+ return{d:`${y}-${mo}-${d}`,t:h?h+':'+mi:''}}
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async v=>{const s=(await v.target.files[0].text()).replace(/\r?\n[ \t]/g,'');let n=0;
+ for(const block of s.split('BEGIN:VEVENT').slice(1)){const p={},skip=[];
+  for(const l of block.split('END:VEVENT')[0].split('BEGIN:VALARM')[0].split(/\r?\n/)){const i=l.indexOf(':'),k=l.slice(0,i).split(';')[0];if(k==='EXDATE')skip.push(...l.slice(i+1).split(',').map(x=>when(x).d));else p[k]=l.slice(i+1)}
+  if(!p.DTSTART||p.STATUS==='CANCELLED')continue;
+  const a=when(p.DTSTART),b=when(p.DTEND||p.DTSTART),r=Object.fromEntries((p.RRULE||'').split(';').map(x=>x.split('=')));
+  if(!a.t&&p.DTEND){const x=dt(b.d);x.setDate(x.getDate()-1);b.d=iso(x)}
+  const un=t=>(t||'').replace(/\\n/gi,'\n').replace(/\\(.)/g,'$1');
+  const e={id:((p.UID||crypto.randomUUID())+(p['RECURRENCE-ID']||'')).replace(/[^\w-]/g,'_').slice(0,200),title:un(p.SUMMARY)||'Untitled',place:un(p.LOCATION),notes:un(p.DESCRIPTION),date:a.d,end:b.d,time:a.t,until:a.t?b.t:'',color:'#2f7de1',who:'',alert:prefs.defalert,repeat:r.FREQ||'',interval:+r.INTERVAL||1,skip};
+  if(r.BYDAY&&r.FREQ==='WEEKLY')e.days=r.BYDAY.split(',').map(x=>['SU','MO','TU','WE','TH','FR','SA'].indexOf(x));
+  if(r.UNTIL)e.stop=when(r.UNTIL).d;
+  if(r.COUNT){let c=0;const x=dt(e.date);for(let j=0;j<20000&&c<+r.COUNT;j++,x.setDate(x.getDate()+1))if(starts({...e,skip:[]},iso(x))){c++;e.stop=iso(x)}}
+  await save(e);n++}
+ alert(n+' events imported.');v.target.value=''};
+
+// alerts while the app is open
+$('#bell').onclick=async()=>{if(!('Notification'in window))return alert('On iPhone, first add this app to your Home Screen, then open it from there.');
+ alert(await Notification.requestPermission()==='granted'?'Alerts are on while the app is running.':'Alerts are blocked in your phone settings.')};
+async function tick(){if(window.Notification?.permission!=='granted')return;const now=Date.now(),reg=await navigator.serviceWorker.ready;
+ for(let k=0;k<3;k++){const x=new Date();x.setDate(x.getDate()+k);const d=iso(x);
+  for(const e of Object.values(events)){if(e.alert===''||!starts(e,d))continue;const at=dt(d,e.time||'09:00')-e.alert*6e4,key='n'+e.id+at;
+   if(now>=at&&now-at<36e5&&!localStorage[key]){localStorage[key]=1;reg.showNotification(e.title,{body:d+' '+(e.time||'All day'),icon:'icon.png'})}}}}
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>document.hidden||tick());
+navigator.serviceWorker?.register('sw.js');
+const theme=()=>document.documentElement.dataset.theme=prefs.theme;theme();
+const named=()=>{me.name=$('#myname').value.trim();write('me',me);return me.name||($('#err').textContent='Enter your name first.',false)};
+$('#gate').onsubmit=async v=>{v.preventDefault();if(!named())return;const code=$('#code').value.trim();
+ try{const own=cals.find(x=>x.code===code);if(own)return await start(own);
+  if(!/^[\w-]{6,40}$/.test(code))throw Error('No calendar has that code.');
+  const {f,db}=await cloud(),d=await f.getDocFromServer(f.doc(db,'calendars',code));
+  if(!d.exists())throw Error('No calendar has that code. Capital letters matter.');
+  await start({code,name:d.data().name,type:'public'})}catch(e){$('#err').textContent=e.message}};
+$('#new').onclick=()=>named()&&$('#make').showModal();
+$('#mk').onsubmit=async v=>{v.preventDefault();const d=Object.fromEntries(new FormData(v.target));
+ try{let code=d.code.trim();
+  if(d.type==='private')code=crypto.randomUUID();
+  else{if(!/^[\w-]{6,40}$/.test(code))throw Error('Use 6 to 40 letters or numbers, with no spaces.');
+   const {f,db}=await cloud(),r=f.doc(db,'calendars',code);
+   if((await f.getDocFromServer(r)).exists())throw Error('That code is taken. Pick another.');
+   await f.setDoc(r,{name:d.title})}
+  await start({code,name:d.title,type:d.type});$('#make').close();v.target.reset()}catch(e){alert(e.message)}};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('#gear').onclick=()=>{$('#pname').value=me.name;$('#cals').innerHTML=cals.map(c=>`<option value="${esc(c.code)}">${esc(c.name)} (${c.type})</option>`).join('');$('#cals').value=cur.code;
+ $('#share').hidden=cur.type!=='public';$('#newcode').value=cur.code;for(const k in prefs)$('#'+k).value=prefs[k];faces();$('#set').showModal()};
+$('#sf').onsubmit=v=>v.preventDefault();
+$('#pname').onchange=v=>{me.name=v.target.value.trim()||me.name;write('me',me);faces();beat()};
+$('#pic').onchange=async v=>{const file=v.target.files[0];if(!file)return;try{const i=await createImageBitmap(file),c=document.createElement('canvas'),m=Math.min(i.width,i.height);c.width=c.height=128;
+ c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,128,128);me.photo=c.toDataURL('image/jpeg',.75);write('me',me);faces();beat()}catch{alert('That picture could not be read. Try a JPG or PNG.')}};
+for(const k of ['theme','week','defalert'])$('#'+k).onchange=v=>{prefs[k]=v.target.value;write('prefs',prefs);theme();render()};
+$('#cals').onchange=async v=>{beat(false);await start(cals.find(c=>c.code===v.target.value));$('#set').close()};
+$('#another').onclick=()=>{beat(false);$('#set').close();gate()};
+$('#copy').onclick=()=>navigator.clipboard.writeText(cur.code).then(()=>alert('Code copied.'));
+$('#change').onclick=async()=>{const code=$('#newcode').value.trim(),old=cur;
+ if(code===old.code)return;if(!/^[\w-]{6,40}$/.test(code))return alert('Use 6 to 40 letters or numbers, with no spaces.');
+ if(!confirm('Change the code? Everyone else must join again with the new one.'))return;
+ try{const {f,db}=await cloud(),to=f.doc(db,'calendars',code),from=f.doc(db,'calendars',old.code);
+  if((await f.getDocFromServer(to)).exists())throw Error('That code is taken.');
+  await f.setDoc(to,{name:old.name});const docs=[];
+  for(const n of ['events','members'])for(const d of (await f.getDocsFromServer(f.collection(from,n))).docs){await f.setDoc(f.doc(to,n,d.id),d.data());docs.push(d.ref)}
+  stop();cur=null;await f.deleteDoc(from);await Promise.all(docs.map(f.deleteDoc));
+  cals=cals.filter(c=>c.code!==old.code);await start({...old,code});$('#set').close();alert('Code changed.')}catch(e){alert(e.message);start(cur||old)}};
+$('#out').onclick=()=>{beat(false);cals=cals.filter(c=>c.type==='private');write('cals',cals);$('#set').close();gate('You’re logged out.')};
+setInterval(()=>{if(cur&&!document.hidden){beat();faces()}},25000);
+document.addEventListener('visibilitychange',()=>{beat();faces()});
+const last=read('cur');if(last&&me.name)start(last).catch(e=>gate(e.message));else gate();
+</script></body></html>
